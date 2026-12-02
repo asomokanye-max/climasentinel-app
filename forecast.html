@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLIMA-Sentinel Osun – Forecasts</title>
+<style>
+  :root{--ink:#1d2b36;--muted:#5d6b77;--line:#dde3e8;--bg:#f6f8fa;--card:#fff;
+        --hi:#1a7f5a;--mid:#c98a00;--lo:#c0392b;--none:#9aa5ad;--accent:#0b5c8a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:var(--accent);color:#fff;padding:14px 18px}
+  header h1{margin:0;font-size:20px} header p{margin:4px 0 0;font-size:13px;opacity:.9}
+  nav{background:#fff;border-bottom:1px solid var(--line);padding:0 18px;display:flex;gap:4px}
+  nav a{padding:10px 12px;font-size:14px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}
+  nav a.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+  .banner{background:#fff4d6;color:#6b4e00;border-bottom:1px solid #f0d98c;padding:8px 18px;font-size:13px;font-weight:600}
+  main{max-width:1150px;margin:0 auto;padding:16px}
+  .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
+  .controls label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+  select{font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+  .tile .k{font-size:12px;color:var(--muted)} .tile .v{font-size:26px;font-weight:700;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+  .card h2{font-size:16px;margin:0 0 4px} .card .sub{font-size:13px;color:var(--muted);margin:0 0 10px}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  td.msg{text-align:left;white-space:normal;min-width:230px;color:var(--muted)}
+  th{font-size:12px;color:var(--muted);font-weight:600}
+  .pill{display:inline-block;padding:2px 8px;border-radius:10px;color:#fff;font-size:12px;font-weight:600}
+  .Alert{background:var(--lo)} .Watch{background:var(--mid)} .Normal{background:var(--hi)}
+  .High{background:var(--hi)} .Moderate{background:var(--mid)} .Low{background:var(--lo)}
+  .range{position:relative;height:10px;background:#eef2f5;border-radius:5px;min-width:120px}
+  .range i{position:absolute;top:0;height:10px;border-radius:5px;opacity:.35}
+  .range b{position:absolute;top:-3px;width:3px;height:16px;background:var(--ink)}
+  .range u{position:absolute;top:-3px;width:2px;height:16px;background:var(--muted);text-decoration:none}
+  .note{font-size:12px;color:var(--muted);line-height:1.5}
+  #status{font-size:14px;color:var(--muted)}
+  footer{font-size:12px;color:var(--muted);text-align:center;padding:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>CLIMA-Sentinel Osun</h1>
+  <p>Data-quality-aware climate early warning · Step 2: What is coming in the next 1–3 months?</p>
+</header>
+<nav><a href="index.html">1 · Data trust</a><a href="forecast.html" class="on">2 · Forecasts &amp; alerts</a></nav>
+<div class="banner">PRACTICE DATA ONLY – synthetic figures shaped like a DHIS2 export. Not real Osun State data.</div>
+
+<main>
+  <div class="controls">
+    <label>Disease <select id="disease"></select></label>
+    <label>Forecast for <select id="target"></select></label>
+    <div id="status">Loading forecasts…</div>
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><div class="k">LGAs on ALERT</div><div class="v" id="tA">–</div></div>
+    <div class="tile"><div class="k">LGAs on WATCH</div><div class="v" id="tW">–</div></div>
+    <div class="tile"><div class="k">Alerts/watches resting on LOW-trust data</div><div class="v" id="tL">–</div></div>
+    <div class="tile"><div class="k" id="tSk">Expected cases, all LGAs</div><div class="v" id="tS">–</div></div>
+  </div>
+
+  <div class="card">
+    <h2 id="tblTitle">Forecast by LGA</h2>
+    <p class="sub" id="tblSub"></p>
+    <div class="scroll"><table id="tbl"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>How accurate were past forecasts?</h2>
+    <p class="sub">Tested on 2022–2025: each year was forecast using only the years before it, then compared with the true counts.</p>
+    <div class="scroll"><table id="val"></table></div>
+    <p class="note" id="valNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>How the forecasts are made</h2>
+    <div class="note">
+      <b>Malaria and under-five diarrhoea:</b> a negative binomial model for each lead time (1, 2 and 3 months ahead), using only what is known when the forecast is made: last month's cases, rainfall in the last two months, temperature, flooding, the calendar month and the LGA. Before modelling, each value is <b>adjusted for data quality</b>: scaled up for facilities that did not report, with flagged outliers and copy-forward repeats removed, and each month weighted by its trust score.<br>
+      <b>Range (80%):</b> taken from past forecast errors for LGAs with the same trust level, so LGAs with weak data get wider ranges.<br>
+      <b>Alert levels:</b> forecast compared with the LGA's usual level for that month (median of the last 3 years). Alert = 1.5× usual or more; Watch = 1.2× to 1.5×.<br>
+      <b>Cholera/AWD:</b> too rare and sudden to forecast as a count, so the model gives the <b>risk of an outbreak month</b> (5 or more suspected cases) from rainfall, flooding, recent cases and the LGA's flood history. Alert = 30% risk or more; Watch = 15–29%.<br>
+      Forecasts start from December 2025, the last month in the practice data.
+    </div>
+  </div>
+</main>
+<footer>CLIMA-Sentinel Osun prototype v0.1 · Institute of Public Health, Obafemi Awolowo University, Ile-Ife</footer>
+
+<script>
+const CHOLERA = "Cholera/AWD suspected cases";
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmtP = p => MON[+p.slice(4)-1] + " " + p.slice(0,4);
+const num = x => x===""||x===undefined ? null : +x;
+function parseCSV(text){
+  const lines = text.trim().split(/\r?\n/); const head = lines.shift().split(",");
+  return lines.map(l => { const c = l.split(","); const o = {}; head.forEach((h,i)=>o[h]=c[i]); return o; });
+}
+let F = [], V = [];
+const ORDER = {Alert:0, Watch:1, Normal:2};
+
+function message(r, chol){
+  const low = r.trust_band === "Low";
+  if(r.alert === "Normal") return low ? "No rise expected, but data are weak – confirm reporting is complete." : "No unusual rise expected.";
+  let m = chol
+    ? `${r.outbreak_risk_pct}% risk of an outbreak month.`
+    : `About ${Math.round((num(r.ratio_to_usual)-1)*100)}% above usual for the month.`;
+  if(+r.flood_last_month === 1) m += " Flooding reported last month.";
+  m += low ? " Data trust is LOW: verify facility reports before acting." :
+       r.alert === "Alert" ? " Prepare response: stock, IEC, active case search." : " Monitor closely.";
+  return m;
+}
+
+function render(){
+  const d = document.getElementById("disease").value;
+  const tp = document.getElementById("target").value;
+  const chol = d === CHOLERA;
+  const rows = F.filter(r => r.disease===d && r.target_period===tp)
+                .sort((a,b)=> ORDER[a.alert]-ORDER[b.alert] ||
+                   (chol ? num(b.outbreak_risk_pct)-num(a.outbreak_risk_pct) : num(b.ratio_to_usual)-num(a.ratio_to_usual)));
+  const h = rows[0] ? rows[0].horizon_months : "";
+  document.getElementById("tA").textContent = rows.filter(r=>r.alert==="Alert").length;
+  document.getElementById("tW").textContent = rows.filter(r=>r.alert==="Watch").length;
+  document.getElementById("tL").textContent = rows.filter(r=>r.alert!=="Normal" && r.trust_band==="Low").length;
+  if(chol){
+    document.getElementById("tSk").textContent = "Highest outbreak risk";
+    document.getElementById("tS").textContent = Math.max(...rows.map(r=>num(r.outbreak_risk_pct))).toFixed(1) + "%";
+  } else {
+    document.getElementById("tSk").textContent = "Expected cases, all LGAs";
+    document.getElementById("tS").textContent = rows.reduce((a,r)=>a+num(r.forecast),0).toLocaleString();
+  }
+  document.getElementById("tblTitle").textContent = `${d} – ${fmtP(tp)} (${h} month${h>1?"s":""} ahead)`;
+  document.getElementById("tblSub").textContent = chol
+    ? "Risk that the LGA has 5 or more suspected cases in the month. Highest risk first."
+    : "Black line = forecast, shaded bar = 80% range, grey line = usual level for the month. Alerts first.";
+
+  let t;
+  if(chol){
+    t = "<tr><th>LGA</th><th>Outbreak risk</th><th>Rain last month (mm)</th><th>Flood</th><th>Alert</th><th>Data trust</th><th>What it means</th></tr>";
+    rows.forEach(r => t += `<tr><td>${r.orgunit}</td><td>${r.outbreak_risk_pct}%</td><td>${r.rain_last_month_mm}</td>
+      <td>${+r.flood_last_month?"Yes":"No"}</td><td><span class="pill ${r.alert}">${r.alert}</span></td>
+      <td><span class="pill ${r.trust_band}">${r.trust_band} (${r.trust_last3m})</span></td><td class="msg">${message(r,true)}</td></tr>`);
+  } else {
+    const mx = Math.max(...rows.map(r=>num(r.high80)), ...rows.map(r=>num(r.usual_for_month)||0));
+    t = "<tr><th>LGA</th><th>Forecast</th><th>80% range</th><th></th><th>Usual</th><th>Alert</th><th>Data trust</th><th>What it means</th></tr>";
+    rows.forEach(r => {
+      const f=num(r.forecast), lo=num(r.low80), hi=num(r.high80), u=num(r.usual_for_month);
+      const col = r.alert==="Alert"?"var(--lo)":r.alert==="Watch"?"var(--mid)":"var(--hi)";
+      const bar = `<div class="range"><i style="left:${lo/mx*100}%;width:${(hi-lo)/mx*100}%;background:${col}"></i>
+        ${u!==null?`<u style="left:${u/mx*100}%"></u>`:""}<b style="left:${f/mx*100}%"></b></div>`;
+      t += `<tr><td>${r.orgunit}</td><td><b>${f.toLocaleString()}</b></td><td>${lo.toLocaleString()}–${hi.toLocaleString()}</td>
+        <td>${bar}</td><td>${u===null?"–":u.toLocaleString()}</td><td><span class="pill ${r.alert}">${r.alert}</span></td>
+        <td><span class="pill ${r.trust_band}">${r.trust_band} (${r.trust_last3m})</span></td><td class="msg">${message(r,false)}</td></tr>`;
+    });
+  }
+  document.getElementById("tbl").innerHTML = t;
+  renderVal(d, h, chol);
+}
+
+function renderVal(d, h, chol){
+  const rows = V.filter(r => r.disease===d && String(r.h)===String(h) && r.band_origin==="All");
+  const name = {adjusted:"Data-quality-adjusted model (used here)", raw:"Same model on raw DHIS2 values",
+                seasonal_naive:"Same month last year", risk_model:"Outbreak-risk model (used here)",
+                seasonal_history:"Past outbreak frequency for that month"};
+  let t;
+  if(chol){
+    t = "<tr><th>Method</th><th>AUC (1 = perfect, 0.5 = chance)</th><th>Brier score (lower = better)</th><th>Outbreak months tested</th></tr>";
+    rows.forEach(r => t += `<tr><td>${name[r.series]}</td><td>${r.auc}</td><td>${r.brier}</td><td>${parseInt(r.outbreak_months)} of ${parseInt(r.n)}</td></tr>`);
+    document.getElementById("valNote").textContent = "AUC shows how well the model ranks outbreak months above quiet months.";
+  } else {
+    t = "<tr><th>Method</th><th>Average error (cases per LGA-month)</th><th>Typical % error</th></tr>";
+    rows.sort((a,b)=>num(a.mae)-num(b.mae)).forEach(r => t += `<tr><td>${name[r.series]}</td><td>${r.mae}</td><td>${r.median_pct_error}%</td></tr>`);
+    const a = rows.find(r=>r.series==="adjusted"), w = rows.find(r=>r.series==="raw");
+    document.getElementById("valNote").textContent = a && w ?
+      `Adjusting for data quality cut the average error by ${Math.round((1-num(a.mae)/num(w.mae))*100)}% compared with using raw DHIS2 values (${h} month${h>1?"s":""} ahead).` : "";
+  }
+  document.getElementById("val").innerHTML = t;
+}
+
+(async () => {
+  try{
+    const [f, v] = await Promise.all(["forecasts_live.csv","validation_summary.csv"].map(async n => {
+      const r = await fetch(n); if(!r.ok) throw new Error("Could not load " + n); return parseCSV(await r.text()); }));
+    F = f; V = v;
+    const ds = [...new Set(F.map(r=>r.disease))];
+    document.getElementById("disease").innerHTML = ds.map(d=>`<option>${d}</option>`).join("");
+    const tps = [...new Set(F.map(r=>r.target_period))].sort();
+    document.getElementById("target").innerHTML = tps.map((p,i)=>`<option value="${p}">${fmtP(p)} (${i+1} month${i?"s":""} ahead)</option>`).join("");
+    document.getElementById("disease").onchange = document.getElementById("target").onchange = render;
+    render();
+    document.getElementById("status").textContent = "Forecast made from data up to " + fmtP(F[0].origin);
+  }catch(e){ document.getElementById("status").textContent = "Error: " + e.message; }
+})();
+</script>
+</body>
+</html>

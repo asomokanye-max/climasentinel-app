@@ -12,6 +12,9 @@
   header{background:var(--accent);color:#fff;padding:14px 18px}
   header h1{margin:0;font-size:20px}
   header p{margin:4px 0 0;font-size:13px;opacity:.9}
+  nav{background:#fff;border-bottom:1px solid var(--line);padding:0 18px;display:flex;gap:4px}
+  nav a{padding:10px 12px;font-size:14px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}
+  nav a.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
   .banner{background:#fff4d6;color:#6b4e00;border-bottom:1px solid #f0d98c;padding:8px 18px;font-size:13px;font-weight:600}
   main{max-width:1150px;margin:0 auto;padding:16px}
   .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
@@ -48,6 +51,7 @@
   <h1>CLIMA-Sentinel Osun</h1>
   <p>Data-quality-aware climate early warning · Step 1: How far can we trust each LGA's data?</p>
 </header>
+<nav><a href="index.html" class="on">1 · Data trust</a><a href="forecast.html">2 · Forecasts &amp; alerts</a></nav>
 <div class="banner">PRACTICE DATA ONLY – synthetic figures shaped like a DHIS2 export. Not real Osun State data.</div>
 
 <main>
@@ -97,7 +101,7 @@
       Based on the WHO Data Quality Review dimensions. For each LGA-month and disease:<br>
       <b>50 points</b> × reporting completeness (reports received ÷ reports expected)<br>
       <b>20 points</b> × timeliness (reports on time ÷ reports received)<br>
-      <b>20 points</b> if the value is <i>not</i> an outlier (more than 3× above or below the LGA's own median for the surrounding 12 months)<br>
+      <b>20 points</b> if the value is <i>not</i> an outlier (more than 3× above or below the LGA's own median for the same calendar month in the other years, so a rainy-season peak is not mistaken for an error)<br>
       <b>10 points</b> if the value is <i>not</i> an exact repeat of the previous month (possible copy-forward)<br>
       A month with no value in DHIS2 scores 0.<br>
       <b>Cholera/AWD:</b> sudden spikes are not penalised because they may be real outbreaks. They are listed as "check" so a DSNO can verify them.
@@ -153,9 +157,9 @@ function compute(exp, rates, truth){
         const rec = {period:p, value:v, compl, timely, outlier:false, repeat:false,
                      score:null, truth: truthKey[d+"|"+l+"|"+p]};
         if(v === undefined){ rec.score = 0; rec.missing = true; return rec; }
-        // neighbours: 6 months either side, excluding this month
+        // same calendar month in the other years (handles strong seasonality)
         const nb = [];
-        for(let j=Math.max(0,i-6); j<=Math.min(PERIODS.length-1,i+6); j++)
+        for(let j=i%12; j<PERIODS.length; j+=12)
           if(j!==i && vals[j]!==undefined) nb.push(vals[j]);
         const med = median(nb);
         if(med !== null && med >= 10 && (v > 3*med || v < med/3)) rec.outlier = true;
