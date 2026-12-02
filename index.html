@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLIMA-Sentinel Osun – Data Trust</title>
+<style>
+  :root{--ink:#1d2b36;--muted:#5d6b77;--line:#dde3e8;--bg:#f6f8fa;--card:#fff;
+        --hi:#1a7f5a;--mid:#c98a00;--lo:#c0392b;--none:#9aa5ad;--accent:#0b5c8a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:var(--accent);color:#fff;padding:14px 18px}
+  header h1{margin:0;font-size:20px}
+  header p{margin:4px 0 0;font-size:13px;opacity:.9}
+  .banner{background:#fff4d6;color:#6b4e00;border-bottom:1px solid #f0d98c;padding:8px 18px;font-size:13px;font-weight:600}
+  main{max-width:1150px;margin:0 auto;padding:16px}
+  .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
+  .controls label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+  select{font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+  .tile .k{font-size:12px;color:var(--muted)} .tile .v{font-size:26px;font-weight:700;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+  .card h2{font-size:16px;margin:0 0 4px} .card .sub{font-size:13px;color:var(--muted);margin:0 0 10px}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{font-size:12px;color:var(--muted);font-weight:600;cursor:pointer}
+  .pill{display:inline-block;padding:2px 8px;border-radius:10px;color:#fff;font-size:12px;font-weight:600}
+  .High{background:var(--hi)} .Moderate{background:var(--mid)} .Low{background:var(--lo)} .None{background:var(--none)}
+  .hm td{padding:0;border:2px solid #fff;text-align:center;font-size:11px;min-width:38px;height:26px;color:#fff;font-weight:600}
+  .hm td.lga{color:var(--ink);text-align:left;padding:0 8px;font-weight:500;background:#fff;min-width:130px}
+  .hm th{text-align:center;cursor:default}
+  .legend{display:flex;gap:12px;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .sw{width:14px;height:14px;border-radius:3px;display:inline-block}
+  .bars .row{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px}
+  .bars .lab{width:150px} .bars .bar{height:22px;border-radius:4px}
+  .bars .num{font-weight:600}
+  .note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+  #status{font-size:14px;color:var(--muted)}
+  footer{font-size:12px;color:var(--muted);text-align:center;padding:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>CLIMA-Sentinel Osun</h1>
+  <p>Data-quality-aware climate early warning · Step 1: How far can we trust each LGA's data?</p>
+</header>
+<div class="banner">PRACTICE DATA ONLY – synthetic figures shaped like a DHIS2 export. Not real Osun State data.</div>
+
+<main>
+  <div class="controls">
+    <label>Disease
+      <select id="disease"></select></label>
+    <label>Year
+      <select id="year"></select></label>
+    <div id="status">Loading data…</div>
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><div class="k">State average trust score</div><div class="v" id="tAvg">–</div></div>
+    <div class="tile"><div class="k">LGAs with LOW trust (&lt;60)</div><div class="v" id="tLow">–</div></div>
+    <div class="tile"><div class="k">Missing LGA-months</div><div class="v" id="tMiss">–</div></div>
+    <div class="tile"><div class="k">Values flagged for checking</div><div class="v" id="tFlag">–</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Trust score by LGA and month</h2>
+    <p class="sub">Each box is one LGA-month (0–100). Hover or tap a box to see why it scored as it did.</p>
+    <div class="scroll"><table class="hm" id="heat"></table></div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--hi)"></i>High (80–100)</span>
+      <span><i class="sw" style="background:var(--mid)"></i>Moderate (60–79)</span>
+      <span><i class="sw" style="background:var(--lo)"></i>Low (&lt;60)</span>
+      <span><i class="sw" style="background:var(--none)"></i>No data in DHIS2</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>LGA ranking for the selected year</h2>
+    <p class="sub">Lowest trust first. Click a column heading to sort.</p>
+    <div class="scroll"><table id="rank"></table></div>
+  </div>
+
+  <div class="card" id="valCard">
+    <h2>Does the trust score work?</h2>
+    <p class="sub">Practice data lets us compare each reported value with the true value. If the score works, low-trust months should have bigger errors. (All years, selected disease.)</p>
+    <div class="bars" id="val"></div>
+    <div class="note" id="valNote"></div>
+  </div>
+
+  <div class="card">
+    <h2>How the trust score is calculated</h2>
+    <div class="note">
+      Based on the WHO Data Quality Review dimensions. For each LGA-month and disease:<br>
+      <b>50 points</b> × reporting completeness (reports received ÷ reports expected)<br>
+      <b>20 points</b> × timeliness (reports on time ÷ reports received)<br>
+      <b>20 points</b> if the value is <i>not</i> an outlier (more than 3× above or below the LGA's own median for the surrounding 12 months)<br>
+      <b>10 points</b> if the value is <i>not</i> an exact repeat of the previous month (possible copy-forward)<br>
+      A month with no value in DHIS2 scores 0.<br>
+      <b>Cholera/AWD:</b> sudden spikes are not penalised because they may be real outbreaks. They are listed as "check" so a DSNO can verify them.
+    </div>
+  </div>
+</main>
+<footer>CLIMA-Sentinel Osun prototype v0.1 · Institute of Public Health, Obafemi Awolowo University, Ile-Ife</footer>
+
+<script>
+const FILES = {
+  export: "dhis2_practice_export.csv",
+  rates: "reporting_rates_practice.csv",
+  truth: "truth_practice.csv"
+};
+const CHOLERA = "Cholera/AWD suspected cases";
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function parseCSV(text){
+  const lines = text.trim().split(/\r?\n/);
+  const head = lines.shift().split(",");
+  return lines.map(l => { const c = l.split(","); const o = {};
+    head.forEach((h,i)=> o[h] = c[i]); return o; });
+}
+async function load(name, optional){
+  const r = await fetch(name);
+  if(!r.ok){ if(optional) return null; throw new Error("Could not load " + name); }
+  return parseCSV(await r.text());
+}
+function median(a){ if(!a.length) return null; const s=[...a].sort((x,y)=>x-y);
+  const m=Math.floor(s.length/2); return s.length%2 ? s[m] : (s[m-1]+s[m])/2; }
+function band(s){ return s===null ? "None" : s>=80 ? "High" : s>=60 ? "Moderate" : "Low"; }
+function colour(s){ return {High:"var(--hi)",Moderate:"var(--mid)",Low:"var(--lo)",None:"var(--none)"}[band(s)]; }
+
+let DATA = {};   // DATA[disease][lga] = array of {period, value, compl, timely, outlier, repeat, score, truth}
+let LGAS = [], PERIODS = [], DISEASES = [];
+
+function compute(exp, rates, truth){
+  const rateKey = {}; rates.forEach(r => rateKey[r.orgunit+"|"+r.period] = r);
+  const valKey = {};  exp.forEach(r => valKey[r.dataelement+"|"+r.orgunit+"|"+r.period] = +r.value);
+  const truthKey = {}; if(truth) truth.forEach(r => truthKey[r.dataelement+"|"+r.orgunit+"|"+r.period] = +r.value);
+  LGAS = [...new Set(rates.map(r=>r.orgunit))].sort();
+  PERIODS = [...new Set(rates.map(r=>r.period))].sort();
+  DISEASES = [...new Set(exp.map(r=>r.dataelement))];
+
+  DISEASES.forEach(d => { DATA[d] = {};
+    LGAS.forEach(l => {
+      const vals = PERIODS.map(p => valKey[d+"|"+l+"|"+p]);
+      DATA[d][l] = PERIODS.map((p,i) => {
+        const rr = rateKey[l+"|"+p];
+        const exp_ = +rr.expected_reports, act = +rr.actual_reports, ont = +rr.reports_on_time;
+        const compl = exp_ ? act/exp_ : 0, timely = act ? ont/act : 0;
+        const v = vals[i];
+        const rec = {period:p, value:v, compl, timely, outlier:false, repeat:false,
+                     score:null, truth: truthKey[d+"|"+l+"|"+p]};
+        if(v === undefined){ rec.score = 0; rec.missing = true; return rec; }
+        // neighbours: 6 months either side, excluding this month
+        const nb = [];
+        for(let j=Math.max(0,i-6); j<=Math.min(PERIODS.length-1,i+6); j++)
+          if(j!==i && vals[j]!==undefined) nb.push(vals[j]);
+        const med = median(nb);
+        if(med !== null && med >= 10 && (v > 3*med || v < med/3)) rec.outlier = true;
+        const prev = i>0 ? vals[i-1] : undefined;
+        if(prev !== undefined && v === prev && v > 0) rec.repeat = true;
+        const penalise = d !== CHOLERA;
+        rec.score = Math.round(50*compl + 20*timely
+                     + ((rec.outlier && penalise) ? 0 : 20)
+                     + (rec.repeat ? 0 : 10));
+        return rec;
+      });
+    });
+  });
+}
+
+function render(){
+  const d = document.getElementById("disease").value;
+  const y = document.getElementById("year").value;
+  const idx = PERIODS.map((p,i)=>p.startsWith(y)?i:-1).filter(i=>i>=0);
+
+  // heat map
+  let h = "<tr><th></th>" + MONTHS.map(m=>"<th>"+m+"</th>").join("") + "</tr>";
+  const rows = [];
+  let all = [], miss = 0, flags = 0;
+  LGAS.forEach(l => {
+    const recs = idx.map(i => DATA[d][l][i]);
+    h += "<tr><td class='lga'>"+l+"</td>" + recs.map(r => {
+      const s = r.missing ? null : r.score;
+      const why = r.missing ? "No value in DHIS2" :
+        `Score ${r.score}\nReported: ${r.value}\nCompleteness: ${(r.compl*100).toFixed(0)}%\nTimeliness: ${(r.timely*100).toFixed(0)}%`
+        + (r.outlier ? (d===CHOLERA ? "\nCHECK: unusual spike (possible outbreak)" : "\nFLAG: outlier") : "")
+        + (r.repeat ? "\nFLAG: same as last month" : "");
+      return `<td style="background:${colour(s)}" title="${l} ${r.period}\n${why}">${s===null?"–":s}</td>`;
+    }).join("") + "</tr>";
+    const sc = recs.map(r=>r.score);
+    const m = recs.filter(r=>r.missing).length, f = recs.filter(r=>r.outlier||r.repeat).length;
+    all = all.concat(sc); miss += m; flags += f;
+    const avg = sc.reduce((a,b)=>a+b,0)/sc.length;
+    rows.push({lga:l, avg, compl: recs.reduce((a,r)=>a+r.compl,0)/recs.length*100,
+      timely: recs.reduce((a,r)=>a+r.timely,0)/recs.length*100, miss:m,
+      out: recs.filter(r=>r.outlier).length, rep: recs.filter(r=>r.repeat).length});
+  });
+  document.getElementById("heat").innerHTML = h;
+
+  const stateAvg = all.reduce((a,b)=>a+b,0)/all.length;
+  document.getElementById("tAvg").textContent = stateAvg.toFixed(0);
+  document.getElementById("tLow").textContent = rows.filter(r=>r.avg<60).length + " of " + LGAS.length;
+  document.getElementById("tMiss").textContent = miss;
+  document.getElementById("tFlag").textContent = flags;
+
+  RANK_ROWS = rows; drawRank();
+  drawValidation(d);
+}
+
+let RANK_ROWS = [], SORT = {key:"avg", asc:true};
+function drawRank(){
+  const cols = [["lga","LGA"],["avg","Trust score"],["compl","Completeness %"],["timely","Timeliness %"],
+                ["miss","Missing months"],["out","Outliers"],["rep","Repeats"]];
+  const r = [...RANK_ROWS].sort((a,b)=>{ const x=a[SORT.key], y=b[SORT.key];
+    return (x>y?1:x<y?-1:0)*(SORT.asc?1:-1); });
+  let t = "<tr>" + cols.map(c=>`<th data-k="${c[0]}">${c[1]}</th>`).join("") + "<th>Band</th></tr>";
+  r.forEach(x => { t += `<tr><td>${x.lga}</td><td>${x.avg.toFixed(0)}</td><td>${x.compl.toFixed(0)}</td>
+    <td>${x.timely.toFixed(0)}</td><td>${x.miss}</td><td>${x.out}</td><td>${x.rep}</td>
+    <td><span class="pill ${band(x.avg)}">${band(x.avg)}</span></td></tr>`; });
+  const el = document.getElementById("rank"); el.innerHTML = t;
+  el.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+    const k = th.dataset.k; SORT = {key:k, asc: SORT.key===k ? !SORT.asc : true}; drawRank(); });
+}
+
+function drawValidation(d){
+  const groups = {High:[],Moderate:[],Low:[]};
+  let hasTruth = false;
+  LGAS.forEach(l => DATA[d][l].forEach(r => {
+    if(r.missing || r.truth === undefined) return; hasTruth = true;
+    const err = d===CHOLERA ? Math.abs(r.value - r.truth)
+                            : Math.abs(r.value - r.truth) / Math.max(r.truth, 1) * 100;
+    groups[band(r.score)].push(err);
+  }));
+  const card = document.getElementById("valCard");
+  if(!hasTruth){ card.style.display = "none"; return; }
+  const med = {}; Object.keys(groups).forEach(k => med[k] = groups[k].length ?
+    (d===CHOLERA ? groups[k].reduce((a,b)=>a+b,0)/groups[k].length : median(groups[k])) : null);
+  const mx = Math.max(...Object.values(med).filter(v=>v!==null), 1);
+  document.getElementById("val").innerHTML = ["High","Moderate","Low"].map(k =>
+    `<div class="row"><div class="lab">${k} trust (n=${groups[k].length})</div>
+     <div class="bar ${k}" style="width:${med[k]===null?0:Math.max(4,med[k]/mx*60)}%"></div>
+     <div class="num">${med[k]===null?"–":(d===CHOLERA? med[k].toFixed(1)+" cases typical error" : med[k].toFixed(0)+"% typical error")}</div></div>`).join("");
+  document.getElementById("valNote").textContent =
+    (d===CHOLERA ? "Typical error = mean number of cases by which the reported value differs from the true value, across all LGA-months 2018–2025 (cholera counts are mostly small, so errors are shown in cases, not %)."
+                 : "Typical error = median of |reported − true| ÷ true, across all LGA-months 2018–2025.");
+}
+
+(async () => {
+  try{
+    const [exp, rates, truth] = await Promise.all([load(FILES.export), load(FILES.rates), load(FILES.truth, true)]);
+    compute(exp, rates, truth);
+    const ds = document.getElementById("disease");
+    ds.innerHTML = DISEASES.map(d=>`<option>${d}</option>`).join("");
+    const years = [...new Set(PERIODS.map(p=>p.slice(0,4)))];
+    const ys = document.getElementById("year");
+    ys.innerHTML = years.map(y=>`<option>${y}</option>`).join("");
+    ys.value = years[years.length-1];
+    ds.onchange = ys.onchange = render;
+    render();
+    document.getElementById("status").textContent = `${LGAS.length} LGAs · ${PERIODS[0]}–${PERIODS[PERIODS.length-1]}`;
+  }catch(e){
+    document.getElementById("status").textContent = "Error: " + e.message;
+  }
+})();
+</script>
+</body>
+</html>
