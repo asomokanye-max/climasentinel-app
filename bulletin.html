@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLIMA-Sentinel Osun – Bulletins</title>
+<style>
+  :root{--ink:#1d2b36;--muted:#5d6b77;--line:#dde3e8;--bg:#f6f8fa;--card:#fff;
+        --hi:#1a7f5a;--mid:#c98a00;--lo:#c0392b;--accent:#0b5c8a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:var(--accent);color:#fff;padding:14px 18px}
+  header h1{margin:0;font-size:20px} header p{margin:4px 0 0;font-size:13px;opacity:.9}
+  nav{background:#fff;border-bottom:1px solid var(--line);padding:0 18px;display:flex;gap:4px;flex-wrap:wrap}
+  nav a{padding:10px 12px;font-size:14px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}
+  nav a.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+  .banner{background:#fff4d6;color:#6b4e00;border-bottom:1px solid #f0d98c;padding:8px 18px;font-size:13px;font-weight:600}
+  main{max-width:900px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+  .card h2{font-size:16px;margin:0 0 4px} .card .sub{font-size:13px;color:var(--muted);margin:0 0 12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+  select,input{font-size:15px;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;width:100%}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  button{font-size:15px;padding:9px 14px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+  button.sec{background:#fff;color:var(--accent)}
+  button:disabled{opacity:.5;cursor:wait}
+  textarea{width:100%;min-height:260px;font-size:14px;line-height:1.5;padding:10px;border:1px solid var(--line);border-radius:6px;font-family:inherit}
+  .tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;background:#e7f0f6;color:var(--accent);margin-left:6px}
+  .err{color:var(--lo);font-size:13px;margin-top:8px}
+  .note{font-size:12px;color:var(--muted);line-height:1.5}
+  .facts{font-size:13px;color:var(--muted);margin-top:8px}
+  footer{font-size:12px;color:var(--muted);text-align:center;padding:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>CLIMA-Sentinel Osun</h1>
+  <p>Data-quality-aware climate early warning · Step 3: Turn forecasts into alerts people can act on</p>
+</header>
+<nav><a href="index.html">1 · Data trust</a><a href="forecast.html">2 · Forecasts &amp; alerts</a><a href="bulletin.html" class="on">3 · Bulletins</a></nav>
+<div class="banner">PRACTICE DATA ONLY – synthetic figures shaped like a DHIS2 export. Not real Osun State data.</div>
+
+<main>
+  <div class="card">
+    <h2>Choose what the bulletin covers</h2>
+    <p class="sub">The forecast numbers come from the model. The AI only puts them into plain words — it does not change them.</p>
+    <div class="grid">
+      <label>Disease <select id="disease"></select></label>
+      <label>Forecast month <select id="target"></select></label>
+      <label>Who is it for?
+        <select id="scope"></select></label>
+      <label>Format
+        <select id="format">
+          <option value="whatsapp">WhatsApp message</option>
+          <option value="sms">SMS (short)</option>
+          <option value="memo">Formal memo</option>
+        </select></label>
+      <label>Language
+        <select id="language">
+          <option value="english">English</option>
+          <option value="yoruba">Yoruba (draft – check before sending)</option>
+        </select></label>
+      <label>Access code (for AI)
+        <input id="code" type="password" placeholder="Ask the project team"></label>
+    </div>
+    <div class="facts" id="facts"></div>
+    <div class="btns">
+      <button id="aiBtn">Write with AI</button>
+      <button id="tplBtn" class="sec">Quick template (no AI)</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <h2>Bulletin <span class="tag" id="srcTag" style="display:none"></span></h2>
+    <p class="sub">Read and edit before sending. You are responsible for what goes out.</p>
+    <textarea id="out" placeholder="Your bulletin will appear here."></textarea>
+    <div class="btns">
+      <button id="copyBtn" class="sec">Copy</button>
+      <button id="waBtn" class="sec">Open in WhatsApp</button>
+    </div>
+  </div>
+
+  <div class="card note">
+    <b>How this works.</b> The page collects the forecast facts for your choice (forecast, 80% range, usual level, alert level, data trust, rainfall and flooding last month) and sends only those facts to the AI with strict rules: copy numbers exactly, state data trust, say it is a forecast, flag low-trust LGAs for verification, and suggest only routine public health actions. No patient data is involved. The quick template gives the same facts without AI, for comparison or when the AI is unavailable.
+  </div>
+</main>
+<footer>CLIMA-Sentinel Osun prototype v0.1 · Institute of Public Health, Obafemi Awolowo University, Ile-Ife</footer>
+
+<script>
+const CHOLERA = "Cholera/AWD suspected cases";
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmtP = p => MON[+p.slice(4)-1] + " " + p.slice(0,4);
+const $ = id => document.getElementById(id);
+function parseCSV(text){
+  const lines = text.trim().split(/\r?\n/); const head = lines.shift().split(",");
+  return lines.map(l => { const c = l.split(","); const o = {}; head.forEach((h,i)=>o[h]=c[i]); return o; });
+}
+let F = [];
+
+function rowsFor(){
+  const d = $("disease").value, tp = $("target").value, sc = $("scope").value;
+  let rows = F.filter(r => r.disease===d && r.target_period===tp);
+  if(sc !== "__state") rows = rows.filter(r => r.orgunit === sc);
+  return rows;
+}
+
+function buildFacts(){
+  const d = $("disease").value, tp = $("target").value, sc = $("scope").value;
+  const rows = rowsFor(); const chol = d === CHOLERA;
+  const slim = r => {
+    const o = {lga: r.orgunit, alert: r.alert, data_trust: `${r.trust_band} (${r.trust_last3m}/100)`,
+               rain_last_month_mm: +r.rain_last_month_mm, flood_last_month: +r.flood_last_month ? "yes" : "no"};
+    if(chol) o.outbreak_risk_percent = +r.outbreak_risk_pct;
+    else Object.assign(o, {forecast_cases: Math.round(+r.forecast),
+      likely_range_80pct: `${Math.round(+r.low80)}-${Math.round(+r.high80)}`,
+      usual_for_this_month: Math.round(+r.usual_for_month),
+      percent_above_usual: Math.round((+r.ratio_to_usual - 1) * 100)});
+    return o;
+  };
+  const facts = {
+    practice_data: true, state: "Osun", disease: d, forecast_month: fmtP(tp),
+    months_ahead: rows[0] ? +rows[0].horizon_months : null,
+    based_on_data_up_to: rows[0] ? fmtP(rows[0].origin) : null,
+    alert_rules: chol ? "Alert = outbreak risk 30% or more; Watch = 15-29%. Outbreak month = 5+ suspected cases."
+                      : "Alert = forecast 1.5x usual or more; Watch = 1.2x to 1.5x usual.",
+  };
+  if(sc === "__state"){
+    facts.scope = "Statewide summary";
+    facts.count_alert = rows.filter(r=>r.alert==="Alert").length;
+    facts.count_watch = rows.filter(r=>r.alert==="Watch").length;
+    facts.count_normal = rows.filter(r=>r.alert==="Normal").length;
+    facts.lgas_on_alert_or_watch = rows.filter(r=>r.alert!=="Normal").map(slim);
+    facts.normal_lgas_with_low_trust = rows.filter(r=>r.alert==="Normal" && r.trust_band==="Low").map(r=>r.orgunit);
+    if(!chol) facts.total_forecast_cases_all_lgas = Math.round(rows.reduce((a,r)=>a+(+r.forecast),0));
+  } else {
+    facts.scope = sc + " LGA";
+    facts.lga = rows.map(slim)[0];
+  }
+  return facts;
+}
+
+function showFacts(){
+  const f = buildFacts();
+  $("facts").textContent = f.scope === "Statewide summary"
+    ? `Statewide: ${f.count_alert} on Alert, ${f.count_watch} on Watch, ${f.count_normal} Normal.`
+    : `${f.lga.lga}: ${f.lga.alert}, data trust ${f.lga.data_trust}.`;
+}
+
+function template(){
+  const f = buildFacts(); const chol = f.disease === CHOLERA;
+  const line = o => chol
+    ? `- ${o.lga}: ${o.alert}. Outbreak risk ${o.outbreak_risk_percent}%. Data trust ${o.data_trust}.`
+    : `- ${o.lga}: ${o.alert}. Forecast ${o.forecast_cases} cases (range ${o.likely_range_80pct}), usual ${o.usual_for_this_month} (${o.percent_above_usual>=0?"+":""}${o.percent_above_usual}%). Data trust ${o.data_trust}.`;
+  let t = `PRACTICE DATA - NOT REAL OSUN FIGURES\nCLIMA-Sentinel Osun: ${f.disease}, ${f.forecast_month} forecast (${f.months_ahead} month(s) ahead, data up to ${f.based_on_data_up_to})\n\n`;
+  if(f.scope === "Statewide summary"){
+    t += `Alert: ${f.count_alert} LGAs. Watch: ${f.count_watch}. Normal: ${f.count_normal}.\n`;
+    f.lgas_on_alert_or_watch.forEach(o => t += line(o) + "\n");
+    if(f.normal_lgas_with_low_trust.length) t += `\nNo rise forecast but data trust LOW, verify reporting: ${f.normal_lgas_with_low_trust.join(", ")}.\n`;
+  } else t += line(f.lga) + "\n";
+  t += `\nThis is a forecast, not confirmed cases. Where data trust is Low, verify facility reports before acting.\nRule: ${f.alert_rules}`;
+  return t;
+}
+
+function setOut(text, src){ $("out").value = text; $("srcTag").textContent = src; $("srcTag").style.display = "inline-block"; }
+
+async function writeAI(){
+  $("err").textContent = "";
+  if(!$("code").value){ $("err").textContent = "Type the access code first."; return; }
+  const btn = $("aiBtn"); btn.disabled = true; btn.textContent = "Writing…";
+  try{
+    const r = await fetch("api/bulletin", {method:"POST", headers:{"content-type":"application/json"},
+      body: JSON.stringify({code: $("code").value, format: $("format").value, language: $("language").value,
+        audience: $("scope").value === "__state" ? "state" : "lga", facts: buildFacts()})});
+    let data; try{ data = await r.json(); } catch { throw new Error("The AI service is not reachable (status " + r.status + ")."); }
+    if(!r.ok) throw new Error(data.error || ("Error " + r.status));
+    setOut(data.text, "AI draft");
+  }catch(e){ $("err").textContent = e.message + " You can use the quick template instead."; }
+  finally{ btn.disabled = false; btn.textContent = "Write with AI"; }
+}
+
+(async () => {
+  try{
+    const r = await fetch("forecasts_live.csv"); if(!r.ok) throw new Error("Could not load forecasts_live.csv");
+    F = parseCSV(await r.text());
+    $("disease").innerHTML = [...new Set(F.map(r=>r.disease))].map(d=>`<option>${d}</option>`).join("");
+    const tps = [...new Set(F.map(r=>r.target_period))].sort();
+    $("target").innerHTML = tps.map((p,i)=>`<option value="${p}">${fmtP(p)} (${i+1} month${i?"s":""} ahead)</option>`).join("");
+    const lgas = [...new Set(F.map(r=>r.orgunit))].sort();
+    $("scope").innerHTML = `<option value="__state">State Epidemiologist – statewide summary</option>` +
+      lgas.map(l=>`<option value="${l}">DSNO – ${l} LGA</option>`).join("");
+    ["disease","target","scope"].forEach(id => $(id).onchange = showFacts);
+    showFacts();
+  }catch(e){ $("err").textContent = e.message; }
+  $("tplBtn").onclick = () => { $("err").textContent = ""; setOut(template(), "Template"); };
+  $("aiBtn").onclick = writeAI;
+  $("copyBtn").onclick = async () => { try{ await navigator.clipboard.writeText($("out").value); $("copyBtn").textContent = "Copied"; setTimeout(()=>$("copyBtn").textContent="Copy",1500);}catch{ $("out").select(); } };
+  $("waBtn").onclick = () => { if($("out").value) window.open("https://wa.me/?text=" + encodeURIComponent($("out").value), "_blank"); };
+})();
+</script>
+</body>
+</html>
