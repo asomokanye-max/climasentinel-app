@@ -73,7 +73,7 @@ ${factsText}`;
       },
       body: JSON.stringify({
         model,
-        max_tokens: 800,
+        max_tokens: 2000,
         system: SYSTEM,
         messages: [{ role: "user", content: prompt }]
       })
@@ -81,7 +81,10 @@ ${factsText}`;
     if (r.ok) {
       const data = await r.json();
       const text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim();
-      return json({ text, model });
+      if (text) return json({ text, model });
+      // reply came back without any text: note why, then try the next model
+      lastErr = `${model}: empty reply (stop_reason=${data.stop_reason}, blocks=${(data.content || []).map(c => c.type).join("+") || "none"})`;
+      continue;
     }
     const t = await r.text();
     lastErr = `${model}: ${r.status} ${t.slice(0, 300)}`;
