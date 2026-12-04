@@ -5,7 +5,8 @@
 //   BULLETIN_CODE      - access code users must type before the AI will write
 // The AI only rewrites the numbers it is given; it never makes the forecast.
 
-const MODEL = "claude-haiku-5-5";
+// Tried in order; if one is refused, the next is used.
+const MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-haiku-4-5"];
 
 const SYSTEM = `You write short early-warning bulletins for public health officers in Osun State, Nigeria
 (State Epidemiologist, LGA Disease Surveillance and Notification Officers, HMIS/M&E officers).
@@ -61,28 +62,33 @@ AUDIENCE: ${body.audience === "state" ? "State Epidemiologist and State M&E team
 FACTS (JSON):
 ${factsText}`;
 
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": env.ANTHROPIC_API_KEY,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json"
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 800,
-      temperature: 0.2,
-      system: SYSTEM,
-      messages: [{ role: "user", content: prompt }]
-    })
-  });
-  if (!r.ok) {
+  let lastErr = "";
+  for (const model of MODELS) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "x-api-key": env.ANTHROPIC_API_KEY,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 800,
+        system: SYSTEM,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+    if (r.ok) {
+      const data = await r.json();
+      const text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim();
+      return json({ text, model });
+    }
     const t = await r.text();
-    return json({ error: "AI service error (" + r.status + ").", detail: t.slice(0, 300) }, 502);
+    lastErr = `${model}: ${r.status} ${t.slice(0, 300)}`;
+    // only try the next model if this one was refused (bad request / not found)
+    if (r.status !== 400 && r.status !== 404) break;
   }
-  const data = await r.json();
-  const text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim();
-  return json({ text, model: MODEL });
+  return json({ error: "AI service error.", detail: lastErr }, 502);
 }
 
 export async function onRequest() {
