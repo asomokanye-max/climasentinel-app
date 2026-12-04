@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CLIMA-Sentinel Osun – Bulletins</title>
+<script src="auth.js"></script>
 <style>
   :root{--ink:#1d2b36;--muted:#5d6b77;--line:#dde3e8;--bg:#f6f8fa;--card:#fff;
         --hi:#1a7f5a;--mid:#c98a00;--lo:#c0392b;--accent:#0b5c8a}
@@ -61,8 +62,6 @@
           <option value="english">English</option>
           <option value="yoruba">Yoruba (draft – check before sending)</option>
         </select></label>
-      <label>Access code (for AI)
-        <input id="code" type="password" placeholder="Ask the project team"></label>
     </div>
     <div class="facts" id="facts"></div>
     <div class="btns">
@@ -167,11 +166,13 @@ function setOut(text, src){ $("out").value = text; $("srcTag").textContent = src
 
 async function writeAI(){
   $("err").textContent = "";
-  if(!$("code").value){ $("err").textContent = "Type the access code first."; return; }
   const btn = $("aiBtn"); btn.disabled = true; btn.textContent = "Writing…";
   try{
-    const r = await fetch("api/bulletin", {method:"POST", headers:{"content-type":"application/json"},
-      body: JSON.stringify({code: $("code").value, format: $("format").value, language: $("language").value,
+    const token = window.climaAuth && await window.climaAuth.token();
+    if(!token) throw new Error("Your sign-in has expired. Please sign in again.");
+    const r = await fetch("api/bulletin", {method:"POST",
+      headers:{"content-type":"application/json", "authorization": "Bearer " + token},
+      body: JSON.stringify({format: $("format").value, language: $("language").value,
         audience: $("scope").value === "__state" ? "state" : "lga", facts: buildFacts()})});
     let data; try{ data = await r.json(); } catch { throw new Error("The AI service is not reachable (status " + r.status + ")."); }
     if(!r.ok) throw new Error((data.error || ("Error " + r.status)) + (data.detail ? " Details: " + data.detail : ""));
