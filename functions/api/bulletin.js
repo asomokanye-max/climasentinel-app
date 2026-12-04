@@ -1,9 +1,12 @@
 // CLIMA-Sentinel Osun - AI bulletin writer (Cloudflare Pages Function)
 // Route: POST /api/bulletin
-// Needs two secrets set in Cloudflare Pages > Settings > Variables and Secrets:
+// Needs one secret set in Cloudflare Pages > Settings > Variables and Secrets:
 //   ANTHROPIC_API_KEY  - your Anthropic API key
-//   BULLETIN_CODE      - access code users must type before the AI will write
+// Only signed-in users (Supabase login, dqsentinel-pilot project) can use it.
 // The AI only rewrites the numbers it is given; it never makes the forecast.
+
+const SUPABASE_URL = "https://xzwjhbepttecghwvoogz.supabase.co";
+const SUPABASE_KEY = "sb_publishable_eVkgrZ3ZM5XqWx-uLfR0rg_fluTH8Gi"; // public key
 
 // Tried in order; if one is refused, the next is used.
 const MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-haiku-4-5"];
@@ -43,8 +46,13 @@ export async function onRequestPost({ request, env }) {
   let body;
   try { body = await request.json(); } catch { return json({ error: "Bad request." }, 400); }
 
-  if (!env.BULLETIN_CODE || body.code !== env.BULLETIN_CODE)
-    return json({ error: "Wrong access code." }, 401);
+  // check the user's Supabase sign-in
+  const auth = request.headers.get("authorization") || "";
+  if (!auth.startsWith("Bearer ")) return json({ error: "Please sign in." }, 401);
+  const u = await fetch(SUPABASE_URL + "/auth/v1/user", {
+    headers: { "apikey": SUPABASE_KEY, "authorization": auth }
+  });
+  if (!u.ok) return json({ error: "Your sign-in has expired. Please sign in again." }, 401);
 
   const format = FORMATS[body.format] ? body.format : "whatsapp";
   const lang = LANGS[body.language] ? body.language : "english";
